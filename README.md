@@ -133,14 +133,14 @@ npm install
 cd backend
 npm run dev
 ```
-The backend runs on http://localhost:5000
+
 
 2. Start the frontend development server:
 ```bash
 cd frontend
 npm run dev
 ```
-The frontend runs on http://localhost:5173
+
 
 ### Creating an Admin User
 
@@ -280,4 +280,4 @@ Contributions are welcome. Please feel free to submit a Pull Request.
 
 ## License
 
-This project is licensed under the MIT License.
+This project is licensed under the Apache License.
