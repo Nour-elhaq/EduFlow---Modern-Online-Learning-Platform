@@ -1,0 +1,207 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String   @id @default(uuid())
+  name            String
+  email           String   @unique
+  password        String
+  role            String   @default("student")
+  isAdmin         Boolean  @default(false)
+  lastLoginAt     DateTime?
+  maxSessions     Int      @default(2)
+  currentSessions Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  courses         Course[]
+  progress        Progress[]
+  courseAccess    CourseAccess[] @relation("StudentAccess")
+  grantedAccess   CourseAccess[] @relation("AdminGranted")
+  quizAttempts    QuizAttempt[]
+  announcements   Announcement[]
+  paymentRequests PaymentRequest[] @relation("UserPayments")
+  reviewedPayments PaymentRequest[] @relation("ReviewedPayments")
+}
+
+model CourseAccess {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation("StudentAccess", fields: [userId], references: [id], onDelete: Cascade)
+  courseId   String
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  status     String   @default("ACTIVE") // ACTIVE, PAUSED, LOCKED, EXPIRED
+  expiresAt  DateTime?
+  grantedAt  DateTime @default(now())
+  grantedById String
+  grantedBy  User     @relation("AdminGranted", fields: [grantedById], references: [id])
+
+  @@unique([userId, courseId])
+}
+
+model Resource {
+  id        String   @id @default(uuid())
+  title     String
+  url       String
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+}
+
+model Progress {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId     String
+  lesson       Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  isCompleted  Boolean  @default(false)
+  lastPosition Int      @default(0)
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, lessonId])
+}
+
+model Page {
+  id          String   @id @default(uuid())
+  title       String
+  slug        String   @unique
+  content     String
+  customCss   String?
+  isPublic    Boolean  @default(true)
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  backups     Backup[] @relation("PageBackups")
+}
+
+model Course {
+  id            String   @id @default(uuid())
+  title         String
+  description   String
+  customCss     String?
+  category      String
+  price         Float    @default(0)
+  thumbnailUrl  String
+  introVideoUrl String?
+  isPublished   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  modules      Module[]
+  lessons      Lesson[]
+  courseAccess CourseAccess[]
+  announcements Announcement[]
+  backups      Backup[] @relation("CourseBackups")
+  paymentRequests PaymentRequest[] @relation("CoursePayments")
+}
+
+model Module {
+  id        String   @id @default(uuid())
+  title     String
+  order     Int      @default(0)
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons   Lesson[]
+  createdAt DateTime @default(now())
+}
+
+model Lesson {
+  id              String   @id @default(uuid())
+  title           String
+  videoUrl        String
+  durationMinutes Int?
+  order           Int
+  isFree          Boolean  @default(false)
+  courseId        String
+  course          Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  moduleId        String?
+  module          Module?  @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  resources       Resource[]
+  progress        Progress[]
+  quizzes         Quiz[]
+}
+
+model Quiz {
+  id           String   @id @default(uuid())
+  title        String
+  passingScore Int      @default(70)
+  isRequired   Boolean  @default(false)
+  lessonId     String
+  lesson       Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  questions    QuizQuestion[]
+  attempts     QuizAttempt[]
+  createdAt    DateTime @default(now())
+}
+
+model QuizQuestion {
+  id           String @id @default(uuid())
+  question     String
+  options      String // JSON array of options
+  correctIndex Int
+  order        Int    @default(0)
+  quizId       String
+  quiz         Quiz   @relation(fields: [quizId], references: [id], onDelete: Cascade)
+}
+
+model QuizAttempt {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quizId      String
+  quiz        Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  score       Int
+  passed      Boolean
+  answers     String   // JSON array of selected answers
+  attemptedAt DateTime @default(now())
+}
+
+model Announcement {
+  id        String   @id @default(uuid())
+  title     String
+  content   String
+  courseId  String?
+  course    Course?  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy User     @relation(fields: [createdById], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Backup {
+  id        String   @id @default(uuid())
+  type      String   // COURSE or PAGE
+  data      String   // JSON backup data
+  courseId  String?
+  course    Course?  @relation("CourseBackups", fields: [courseId], references: [id], onDelete: SetNull)
+  pageId    String?
+  page      Page?    @relation("PageBackups", fields: [pageId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+}
+
+model PaymentRequest {
+  id            String    @id @default(uuid())
+  userId        String
+  courseId      String
+  amount        Float
+  currency      String    @default("USD")
+  paymentMethod String    @default("bank_transfer")
+  transactionId String?
+  proofUrl      String?
+  notes         String?
+  status        String    @default("PENDING")
+  reviewedById  String?
+  reviewedAt    DateTime?
+  reviewNotes   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  user          User      @relation("UserPayments", fields: [userId], references: [id])
+  course        Course    @relation("CoursePayments", fields: [courseId], references: [id])
+  reviewer      User?     @relation("ReviewedPayments", fields: [reviewedById], references: [id])
+}
